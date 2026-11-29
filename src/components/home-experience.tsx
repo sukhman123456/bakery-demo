@@ -290,18 +290,6 @@ export function HomeExperience() {
               </span>
               <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/40 to-transparent -skew-x-12 animate-shimmer-sweep pointer-events-none" />
             </button>
-            <button
-              type="button"
-              onClick={() => handleOrderWhatsApp()}
-              className="group relative px-5 py-2.5 rounded-full bg-[#35231D]/90 hover:bg-[#180C05] text-[#FFF8EE] border border-[#C5A16A]/60 text-xs font-bold tracking-wider uppercase shadow-lg hover:shadow-[0_4px_20px_rgba(73,49,38,0.6)] flex items-center gap-2 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#25D366]"></span>
-              </span>
-              <MessageCircle size={14} className="text-[#DFC085] transition-transform duration-300 group-hover:scale-110" />
-              <span>Order Now</span>
-            </button>
           </div>
         </div>
 
