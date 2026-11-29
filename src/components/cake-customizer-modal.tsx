@@ -1,6 +1,12 @@
 import React, { useState } from "react";
-import { X, Check, Upload, Calendar, Clock, MapPin, Sparkles, MessageCircle, Image as ImageIcon, Truck, Store, AlertCircle } from "lucide-react";
+import { X, Check, Upload, Calendar, Clock, MapPin, Sparkles, MessageCircle, Image as ImageIcon, Truck, Store, Share2 } from "lucide-react";
 import { BRAND, type BakeryProductItem } from "../lib/bakery-data";
+import {
+  canNativeShareImageFile,
+  convertImageFileToPngBlob,
+  copyPngBlobToClipboard,
+  nativeShareImageWithText,
+} from "../lib/whatsapp-share";
 
 export interface CakeCustomizerModalProps {
   isOpen: boolean;
@@ -61,6 +67,7 @@ export function CakeCustomizerModal({ isOpen, onClose, product }: CakeCustomizer
   // Gallery Reference Photo Upload State
   const [referencePhoto, setReferencePhoto] = useState<File | null>(null);
   const [referencePhotoPreview, setReferencePhotoPreview] = useState<string | null>(null);
+  const [referencePngBlob, setReferencePngBlob] = useState<Blob | null>(null);
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -68,11 +75,15 @@ export function CakeCustomizerModal({ isOpen, onClose, product }: CakeCustomizer
       setReferencePhoto(file);
       const previewUrl = URL.createObjectURL(file);
       setReferencePhotoPreview(previewUrl);
+      void convertImageFileToPngBlob(file).then((blob) => {
+        setReferencePngBlob(blob);
+      });
     }
   };
 
   const handleRemovePhoto = () => {
     setReferencePhoto(null);
+    setReferencePngBlob(null);
     if (referencePhotoPreview) {
       URL.revokeObjectURL(referencePhotoPreview);
       setReferencePhotoPreview(null);
@@ -82,9 +93,7 @@ export function CakeCustomizerModal({ isOpen, onClose, product }: CakeCustomizer
   const defaultWeight = WEIGHT_OPTIONS[1]!;
   const selectedWeightObj = WEIGHT_OPTIONS.find((w) => w.id === selectedWeight) ?? defaultWeight;
 
-  const handleConfirmWhatsApp = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const buildModalMessage = () => {
     const cakeTitle = product?.name || "Bespoke Custom Cake";
     const dietaryText = isEggless ? "100% Pure Eggless (Vegetarian)" : "Regular with Egg";
     const deliveryDetail =
@@ -92,7 +101,7 @@ export function CakeCustomizerModal({ isOpen, onClose, product }: CakeCustomizer
         ? `Home Delivery in Dinanagar (${deliveryAddress || "Address provided in chat"})`
         : "Self-Pickup at Shree Ram Market, Dinanagar";
     const photoNote = referencePhoto
-      ? `YES (Selected from phone gallery: ${referencePhoto.name} — will share in chat!)`
+      ? `${referencePhoto.name} (Pasted / Attached below)`
       : "Standard design as shown on website";
 
     const messageLines = [
@@ -112,11 +121,28 @@ export function CakeCustomizerModal({ isOpen, onClose, product }: CakeCustomizer
       `Please confirm availability, custom design details, and total pricing. Thank you!`,
     ].filter(Boolean);
 
-    const fullMessage = messageLines.join("\n");
-    const whatsappUrl = `https://wa.me/${BRAND.whatsapp}?text=${encodeURIComponent(fullMessage)}`;
+    return messageLines.join("\n");
+  };
 
+  const handleConfirmWhatsApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    const fullMessage = buildModalMessage();
+
+    if (referencePngBlob) {
+      void copyPngBlobToClipboard(referencePngBlob);
+    }
+
+    const whatsappUrl = `https://wa.me/${BRAND.whatsapp}?text=${encodeURIComponent(fullMessage)}`;
     window.open(whatsappUrl, "_blank");
     onClose();
+  };
+
+  const handleModalMobileShare = async () => {
+    if (!referencePhoto) return;
+    const res = await nativeShareImageWithText(referencePhoto, buildModalMessage());
+    if (res === "shared") {
+      onClose();
+    }
   };
 
   return (
@@ -467,12 +493,27 @@ export function CakeCustomizerModal({ isOpen, onClose, product }: CakeCustomizer
               className="w-full py-3.5 px-6 rounded-full bg-gradient-to-r from-[#D9A356] via-[#C98B35] to-[#B37021] text-[#1E110A] font-serif font-bold text-sm tracking-wide shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 cursor-pointer"
             >
               <MessageCircle size={18} />
-              <span>Confirm & Order on WhatsApp →</span>
+              <span>
+                {referencePhoto
+                  ? "Confirm, Copy Photo & Open WhatsApp →"
+                  : "Confirm & Order on WhatsApp →"}
+              </span>
             </button>
+
+            {referencePhoto && canNativeShareImageFile(referencePhoto) && (
+              <button
+                type="button"
+                onClick={() => void handleModalMobileShare()}
+                className="w-full py-2.5 px-5 rounded-full bg-[#24130A] text-[#DFC085] border border-[#C69A52] font-serif font-semibold text-xs tracking-wide shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 size={15} />
+                <span>Share Photo + Order Directly (Mobile WhatsApp)</span>
+              </button>
+            )}
 
             <p className="text-[10px] text-center text-[#8A6750] leading-snug">
               ⚡ Instant WhatsApp Confirmation • Master Chefs at Shree Ram Market, Dinanagar
-              {referencePhoto && " • Note: Attach your selected reference photo when the chat opens!"}
+              {referencePhoto && " • Photo auto-copied to clipboard — press Ctrl+V / Paste in chat!"}
             </p>
           </div>
         </form>

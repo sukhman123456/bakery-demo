@@ -35,6 +35,8 @@ import {
   Play,
   BadgeCheck,
   Eye,
+  Copy,
+  Share2,
 } from "lucide-react";
 import {
   BRAND,
@@ -45,6 +47,12 @@ import {
   type BakeryProductItem,
   type GalleryPhoto,
 } from "../lib/bakery-data";
+import {
+  canNativeShareImageFile,
+  convertImageFileToPngBlob,
+  copyPngBlobToClipboard,
+  nativeShareImageWithText,
+} from "../lib/whatsapp-share";
 import { CakeCustomizerModal } from "./cake-customizer-modal";
 
 // ============================================================================
@@ -352,6 +360,10 @@ export function CinematicBakeryExperience() {
   const [formNotes, setFormNotes] = useState("");
   const [formImagePreview, setFormImagePreview] = useState<string | null>(null);
   const [formImageName, setFormImageName] = useState<string>("");
+  const [formImageFile, setFormImageFile] = useState<File | null>(null);
+  const [formImagePngBlob, setFormImagePngBlob] = useState<Blob | null>(null);
+  const [formPhotoCopied, setFormPhotoCopied] = useState(false);
+  const [formOrderSentBanner, setFormOrderSentBanner] = useState(false);
 
   // Review Track Ref for smooth horizontal scroll
   const reviewTrackRef = useRef<HTMLDivElement>(null);
@@ -602,17 +614,32 @@ export function CinematicBakeryExperience() {
     const file = e.target.files?.[0];
     if (file) {
       setFormImageName(file.name);
+      setFormImageFile(file);
+      setFormPhotoCopied(false);
+      setFormOrderSentBanner(false);
       const reader = new FileReader();
       reader.onload = () => {
         setFormImagePreview(reader.result as string);
       };
       reader.readAsDataURL(file);
+      void convertImageFileToPngBlob(file).then((blob) => {
+        setFormImagePngBlob(blob);
+      });
     }
   };
 
-  // Submit Embedded Custom Cake Order to WhatsApp
-  const handleCustomOrderSubmit = (e: React.FormEvent) => {
+  const handleRemoveUploadedImage = (e: React.MouseEvent) => {
     e.preventDefault();
+    e.stopPropagation();
+    setFormImageFile(null);
+    setFormImagePngBlob(null);
+    setFormImageName("");
+    setFormImagePreview(null);
+    setFormPhotoCopied(false);
+    setFormOrderSentBanner(false);
+  };
+
+  const buildCustomOrderMessage = () => {
     const weightMap: Record<string, string> = {
       "1-lb": "1 Pound (0.5 Kg)",
       "2-lb": "2 Pound (1.0 Kg)",
@@ -633,12 +660,40 @@ export function CinematicBakeryExperience() {
       msg += `✍️ *Plaque Message / Notes:* ${formNotes.trim()}\n`;
     }
     if (formImageName) {
-      msg += `📷 *Design Reference:* Photo attached (${formImageName})\n`;
+      msg += `📷 *Design Reference Photo:* ${formImageName} (Pasted / Attached below)\n`;
     }
     msg += `------------------------------------\n`;
     msg += `Please confirm availability and share final quote for Dinanagar delivery / pickup.`;
+    return msg;
+  };
+
+  const handleCopyUploadedPhoto = async () => {
+    const ok = await copyPngBlobToClipboard(formImagePngBlob);
+    setFormPhotoCopied(ok);
+  };
+
+  const handleMobileShareWithPhoto = async () => {
+    if (!formImageFile) return;
+    const msg = buildCustomOrderMessage();
+    const res = await nativeShareImageWithText(formImageFile, msg);
+    if (res === "shared") {
+      setFormOrderSentBanner(true);
+    }
+  };
+
+  // Submit Embedded Custom Cake Order to WhatsApp (copies photo to clipboard + opens WhatsApp)
+  const handleCustomOrderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const msg = buildCustomOrderMessage();
+
+    if (formImagePngBlob) {
+      void copyPngBlobToClipboard(formImagePngBlob).then((ok) => {
+        setFormPhotoCopied(ok);
+      });
+    }
 
     window.open(`https://wa.me/${BRAND.whatsapp}?text=${encodeURIComponent(msg)}`, "_blank");
+    setFormOrderSentBanner(true);
   };
 
   // Direct WhatsApp Inquiry for any item
@@ -1340,12 +1395,21 @@ export function CinematicBakeryExperience() {
                     className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                   />
                   {formImagePreview ? (
-                    <div className="flex flex-col items-center">
+                    <div className="flex flex-col items-center relative z-10">
                       <div className="w-28 h-28 rounded-xl overflow-hidden border-2 border-[#493126] mb-3 shadow-md">
                         <img src={formImagePreview} alt="Reference Preview" className="w-full h-full object-cover" />
                       </div>
                       <span className="text-xs font-semibold text-[#493126]">{formImageName}</span>
-                      <span className="text-[11px] text-[#392820]/60 mt-0.5">Click or drag another image to replace</span>
+                      <div className="flex items-center gap-3 mt-1.5">
+                        <span className="text-[11px] text-[#392820]/65">Tap box to replace photo</span>
+                        <button
+                          type="button"
+                          onClick={handleRemoveUploadedImage}
+                          className="text-[11px] font-bold text-red-700 hover:underline cursor-pointer relative z-20"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center">
@@ -1353,23 +1417,72 @@ export function CinematicBakeryExperience() {
                         <Upload size={20} />
                       </div>
                       <span className="text-sm font-semibold text-[#392820]">Click to upload design image from gallery</span>
-                      <span className="text-xs text-[#392820]/60 mt-1">PNG, JPG, WebP supported</span>
+                      <span className="text-xs text-[#392820]/60 mt-1">PNG, JPG, WebP supported • Auto-copied for instant WhatsApp paste</span>
                     </div>
                   )}
                 </div>
               </div>
 
               {/* Submit CTA */}
-              <div className="text-center pt-2">
-                <button
-                  type="submit"
-                  className="w-full sm:w-auto px-8 py-4 rounded-full bg-[#493126] hover:bg-[#35231D] text-[#FFF8EE] font-bold text-xs uppercase tracking-[0.18em] shadow-xl hover:scale-105 active:scale-95 transition-all inline-flex items-center justify-center gap-2.5 cursor-pointer"
-                >
-                  <MessageCircle size={18} />
-                  <span>Send Custom Cake Order on WhatsApp</span>
-                  <ArrowRight size={16} />
-                </button>
-                <p className="text-[11px] text-[#392820]/70 mt-3">
+              <div className="text-center pt-2 space-y-3">
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <button
+                    type="submit"
+                    className="w-full sm:w-auto px-8 py-4 rounded-full bg-[#493126] hover:bg-[#35231D] text-[#FFF8EE] font-bold text-xs uppercase tracking-[0.18em] shadow-xl hover:scale-105 active:scale-95 transition-all inline-flex items-center justify-center gap-2.5 cursor-pointer"
+                  >
+                    <MessageCircle size={18} />
+                    <span>
+                      {formImagePreview
+                        ? "Send Order & Copy Photo for WhatsApp"
+                        : "Send Custom Cake Order on WhatsApp"}
+                    </span>
+                    <ArrowRight size={16} />
+                  </button>
+
+                  {formImageFile && canNativeShareImageFile(formImageFile) && (
+                    <button
+                      type="button"
+                      onClick={() => void handleMobileShareWithPhoto()}
+                      className="w-full sm:w-auto px-6 py-4 rounded-full bg-gradient-to-r from-[#C5A16A] via-[#DFC085] to-[#C5A16A] text-[#24130A] font-bold text-xs uppercase tracking-wider shadow-lg hover:scale-105 active:scale-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Share2 size={16} />
+                      <span>Share Photo + Message (Mobile)</span>
+                    </button>
+                  )}
+                </div>
+
+                {formOrderSentBanner && formImagePreview && (
+                  <div className="max-w-xl mx-auto p-3.5 rounded-2xl bg-[#FFF8EE] border border-[#C5A16A] shadow-md flex flex-col sm:flex-row items-center gap-3 text-left">
+                    <img
+                      src={formImagePreview}
+                      alt="Copied preview"
+                      className="w-12 h-12 rounded-lg object-cover border border-[#493126] shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-[#392820] flex items-center gap-1.5">
+                        <CheckCircle2 size={14} className="text-emerald-700 shrink-0" />
+                        <span>
+                          {formPhotoCopied
+                            ? "Photo copied! Press Ctrl+V / Paste in WhatsApp chat to attach it."
+                            : "WhatsApp opened! Tap Copy Photo below or attach directly inside chat."}
+                        </span>
+                      </p>
+                      <p className="text-[10px] text-[#796253] mt-0.5">
+                        WhatsApp web links only carry text automatically — pasting (`Ctrl+V`) sends the exact image right underneath!
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyUploadedPhoto()}
+                      className="shrink-0 px-3 py-1.5 rounded-full bg-[#493126] text-[#FFF8EE] text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer hover:bg-[#35231D]"
+                    >
+                      <Copy size={11} />
+                      <span>{formPhotoCopied ? "Copied" : "Copy Photo"}</span>
+                    </button>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-[#392820]/70 mt-1">
                   Direct kitchen review with master baker Manoj Kumar • Immediate response via WhatsApp
                 </p>
               </div>
