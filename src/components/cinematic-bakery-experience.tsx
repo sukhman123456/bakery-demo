@@ -37,6 +37,11 @@ import {
   Eye,
   Copy,
   Share2,
+  Navigation,
+  Compass,
+  Layers,
+  LocateFixed,
+  Map as MapIcon,
 } from "lucide-react";
 import {
   BRAND,
@@ -338,6 +343,84 @@ const INSTAGRAM_POSTS = [
   },
 ];
 
+// ============================================================================
+// SECTION 12 – BOUTIQUE MAP ATELIER DATA
+// ============================================================================
+const DINANAGAR_ROUTE_ORIGINS = [
+  {
+    id: "bank",
+    label: "Punjab & Sind Bank",
+    shortLabel: "P&S Bank",
+    query: "Punjab and Sind Bank, Dinanagar, Punjab 143531",
+    eta: "1 min walk",
+    distance: "50 m",
+    note: "Right next door inside Shree Ram Market",
+  },
+  {
+    id: "railway",
+    label: "Dinanagar Railway Station",
+    shortLabel: "Railway Stn",
+    query: "Dinanagar Railway Station, Punjab",
+    eta: "3 mins drive",
+    distance: "900 m",
+    note: "Straight onto Dinanagar JT Road",
+  },
+  {
+    id: "bus",
+    label: "Dinanagar Bus Stand",
+    shortLabel: "Bus Stand",
+    query: "Dinanagar Bus Stand, Punjab",
+    eta: "4 mins drive",
+    distance: "1.2 km",
+    note: "Via GT Road → Shree Ram Market",
+  },
+  {
+    id: "gurdaspur",
+    label: "Gurdaspur City",
+    shortLabel: "Gurdaspur",
+    query: "Gurdaspur, Punjab",
+    eta: "20 mins drive",
+    distance: "14 km",
+    note: "Direct highway route via NH-54",
+  },
+  {
+    id: "pathankot",
+    label: "Pathankot City",
+    shortLabel: "Pathankot",
+    query: "Pathankot, Punjab",
+    eta: "30 mins drive",
+    distance: "24 km",
+    note: "NH-54 South exit into Dinanagar",
+  },
+] as const;
+
+const ATELIER_TOUR_VIEWS = [
+  {
+    id: "counter",
+    label: "Counter",
+    title: "Warm Cake & Pastry Counter",
+    badge: "Fresh Counter • Daily 9:00 AM",
+    src: REAL_PHOTOS.bakeryCounter,
+    caption: "Walk straight up to our chilled celebration cake & fresh pastry showcase.",
+  },
+  {
+    id: "showcase",
+    label: "Showcase",
+    title: "Bespoke Theme Cake Gallery",
+    badge: "Shree Ram Market, JT Road",
+    src: REAL_PHOTOS.bakeryDisplay,
+    caption: "Explore handcrafted custom theme cakes, gourmet brownies & gift hampers.",
+  },
+  {
+    id: "interior",
+    label: "Boutique",
+    title: "Dinanagar Storefront Entrance",
+    badge: "Near Punjab & Sind Bank",
+    src: REAL_PHOTOS.bakeryWide,
+    caption: "Step inside Karshni Baker's — easy market access & personalized consultation.",
+  },
+] as const;
+
 export function CinematicBakeryExperience() {
   // Modal & Interactive states
   const [customizerProduct, setCustomizerProduct] = useState<BakeryProductItem | null>(null);
@@ -345,6 +428,51 @@ export function CinematicBakeryExperience() {
   const [activeMenuCategory, setActiveMenuCategory] = useState<string>("All");
   const [activeGalleryCategory, setActiveGalleryCategory] = useState<string>("All");
   const [selectedLightboxPhoto, setSelectedLightboxPhoto] = useState<GalleryPhoto | null>(null);
+
+  // Section 12: Interactive Map Atelier Console State
+  const [mapLens, setMapLens] = useState<"street" | "satellite" | "atelier">("street");
+  const [selectedOriginId, setSelectedOriginId] = useState<string>("bank");
+  const [isWarmMapFilter, setIsWarmMapFilter] = useState<boolean>(true);
+  const [activeTourIndex, setActiveTourIndex] = useState<number>(0);
+  const [mapAddressCopied, setMapAddressCopied] = useState<boolean>(false);
+  const [isBakeryOpenNow, setIsBakeryOpenNow] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const checkOpenStatus = () => {
+      const now = new Date();
+      const totalMinutes = now.getHours() * 60 + now.getMinutes();
+      setIsBakeryOpenNow(totalMinutes >= 540 && totalMinutes <= 1290); // 9:00 AM – 9:30 PM
+    };
+    checkOpenStatus();
+    const interval = setInterval(checkOpenStatus, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const activeRouteOrigin =
+    DINANAGAR_ROUTE_ORIGINS.find((origin) => origin.id === selectedOriginId) ??
+    DINANAGAR_ROUTE_ORIGINS[0];
+  const activeTourView = ATELIER_TOUR_VIEWS[activeTourIndex] ?? ATELIER_TOUR_VIEWS[0];
+  const mapDestinationQuery = "Karshni Bakers, Shree Ram Market, Dinanagar, Punjab 143531";
+  const embeddedMapSrc =
+    mapLens === "satellite"
+      ? `https://maps.google.com/maps?q=${encodeURIComponent(mapDestinationQuery)}&t=h&z=18&ie=UTF8&iwloc=&output=embed`
+      : `https://maps.google.com/maps?q=${encodeURIComponent(mapDestinationQuery)}&t=m&z=16&ie=UTF8&iwloc=&output=embed`;
+  const originDirectionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+    activeRouteOrigin.query,
+  )}&destination=${encodeURIComponent(mapDestinationQuery)}`;
+  const gpsDirectionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    mapDestinationQuery,
+  )}`;
+
+  const handleCopyMapAddress = () => {
+    const formatted = `${BRAND.name}\n${BRAND.address}\nGoogle Maps: ${BRAND.mapsUrl}`;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(formatted).then(() => {
+        setMapAddressCopied(true);
+        setTimeout(() => setMapAddressCopied(false), 2600);
+      });
+    }
+  };
 
   // Embedded Custom Cake Experience Form State (Section 6)
   const [formName, setFormName] = useState("");
@@ -2419,33 +2547,69 @@ export function CinematicBakeryExperience() {
       </section>
 
       {/* ====================================================================
-          SECTION 12 – VISIT OUR BAKERY
-          Soft Ivory (#EFE3D2) with Verified Address, Hours & Google Maps Embed
+          SECTION 12 – VISIT OUR BAKERY (INTERACTIVE BOUTIQUE MAP ATELIER)
+          Soft Ivory (#EFE3D2) + Bespoke Espresso-Gold Map Console, Live Telemetry & Store Tour
           ==================================================================== */}
-      <section id="contact" className="relative w-full py-20 lg:py-28 bg-[#EFE3D2] border-b border-[#C5A16A]/40">
-        <div className="max-w-[1360px] mx-auto px-5 sm:px-10">
-          <div className="text-center max-w-2xl mx-auto mb-14">
+      <section id="contact" className="relative w-full py-20 lg:py-28 bg-[#EFE3D2] border-b border-[#C5A16A]/40 overflow-hidden">
+        {/* Subtle Architectural Glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 right-0 w-96 h-96 rounded-full bg-[#C5A16A]/15 blur-3xl"
+        />
+
+        <div className="max-w-[1360px] mx-auto px-5 sm:px-10 relative z-10">
+          <div className="text-center max-w-2xl mx-auto mb-12 lg:mb-14">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E8D8C4] border border-[#C5A16A] text-[#493126] text-xs font-semibold tracking-[0.2em] uppercase mb-3">
-              <MapPin size={13} className="text-[#493126]" />
+              <Compass size={13} className="text-[#493126]" />
               <span>Section 12 • Visit Karshni</span>
             </div>
             <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-[#493126] tracking-tight">
               Visit Us in Dinanagar
             </h2>
             <p className="font-sans text-sm sm:text-base text-[#392820]/80 mt-2">
-              Step into our boutique bakery in Shree Ram Market for warm oven bakes or custom cake consultations.
+              Switch between live street navigation, aerial satellite view & our Shree Ram Market storefront tour — or plan your exact route below.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            {/* Store Information Card */}
-            <div className="lg:col-span-5 card-luxury-3d rounded-3xl p-8 bg-[#E8D8C4] border border-[#C5A16A] flex flex-col justify-between">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-stretch">
+            {/* Left: Store Information Card */}
+            <div className="lg:col-span-5 card-luxury-3d rounded-3xl p-7 sm:p-8 bg-[#E8D8C4] border border-[#C5A16A] flex flex-col justify-between gap-6">
               <div className="space-y-6">
-                <div>
-                  <h3 className="font-serif text-2xl font-bold text-[#493126]">{BRAND.name}</h3>
-                  <p className="text-xs text-[#392820]/70 font-medium uppercase tracking-wider mt-0.5">
-                    Artisanal Bakery & Custom Cake Atelier
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-serif text-2xl font-bold text-[#493126]">{BRAND.name}</h3>
+                    <p className="text-xs text-[#392820]/70 font-medium uppercase tracking-wider mt-0.5">
+                      Artisanal Bakery & Custom Cake Atelier
+                    </p>
+                  </div>
+
+                  {/* Live Store Open Status Chip */}
+                  <div
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                      isBakeryOpenNow === true
+                        ? "bg-emerald-950/90 text-emerald-300 border-emerald-500/50"
+                        : isBakeryOpenNow === false
+                          ? "bg-[#392820] text-[#E6C594] border-[#C5A16A]/60"
+                          : "bg-[#493126] text-[#F2DCB0] border-[#C5A16A]/50"
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isBakeryOpenNow === true
+                          ? "bg-emerald-400 animate-pulse"
+                          : isBakeryOpenNow === false
+                            ? "bg-amber-400"
+                            : "bg-[#C5A16A]"
+                      }`}
+                    />
+                    <span>
+                      {isBakeryOpenNow === true
+                        ? "Open Now • Til 9:30 PM"
+                        : isBakeryOpenNow === false
+                          ? "Opens 9:00 AM"
+                          : "9 AM – 9:30 PM"}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-4 text-sm text-[#392820]">
@@ -2453,10 +2617,22 @@ export function CinematicBakeryExperience() {
                     <div className="w-9 h-9 rounded-full bg-[#493126] text-[#C5A16A] flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
                       <MapPin size={16} />
                     </div>
-                    <div>
-                      <strong className="block text-xs uppercase tracking-wider text-[#493126]">Bakery Address</strong>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="block text-xs uppercase tracking-wider text-[#493126]">Bakery Address</strong>
+                        <button
+                          type="button"
+                          onClick={handleCopyMapAddress}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/75 hover:bg-white text-[#493126] border border-[#C5A16A]/70 transition-colors cursor-pointer"
+                        >
+                          {mapAddressCopied ? <Check size={11} className="text-emerald-700" /> : <Copy size={11} />}
+                          <span>{mapAddressCopied ? "Copied" : "Copy"}</span>
+                        </button>
+                      </div>
                       <span className="text-xs leading-relaxed mt-0.5 block">{BRAND.address}</span>
-                      <span className="text-[11px] text-[#392820]/60 block mt-0.5">Near Punjab & Sind Bank, Dinanagar JT Road</span>
+                      <span className="text-[11px] text-[#392820]/65 block mt-0.5">
+                        Near Punjab & Sind Bank, Dinanagar JT Road
+                      </span>
                     </div>
                   </div>
 
@@ -2483,16 +2659,29 @@ export function CinematicBakeryExperience() {
                     </div>
                   </div>
                 </div>
+
+                {/* Boutique Service Chips */}
+                <div className="pt-2 flex flex-wrap gap-2">
+                  {["Custom Cake Desk", "Fresh Counter Pickup", "Same-Day Treats"].map((perk) => (
+                    <span
+                      key={perk}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5EBDC]/90 border border-[#C5A16A]/60 text-[11px] font-semibold text-[#493126]"
+                    >
+                      <Check size={11} className="text-[#8B5A2B]" />
+                      {perk}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              <div className="pt-6 border-t border-[#C5A16A]/60 flex flex-col sm:flex-row gap-3">
+              <div className="pt-5 border-t border-[#C5A16A]/60 flex flex-col sm:flex-row gap-3">
                 <a
                   href={BRAND.mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex-1 py-3 px-4 rounded-full bg-[#493126] hover:bg-[#35231D] text-[#FFF8EE] text-xs font-bold tracking-wider uppercase text-center transition-all shadow-md flex items-center justify-center gap-2"
                 >
-                  <MapPin size={14} />
+                  <Navigation size={14} />
                   <span>Get Directions</span>
                 </a>
                 <a
@@ -2507,15 +2696,250 @@ export function CinematicBakeryExperience() {
               </div>
             </div>
 
-            {/* Google Maps Embed */}
-            <div className="lg:col-span-7 rounded-3xl overflow-hidden bg-[#E8D8C4] border-2 border-[#C5A16A] shadow-xl min-h-[380px] relative">
-              <iframe
-                title="Karshni Bakers Dinanagar Google Maps Location"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d13511.455648895085!2d75.4608333!3d32.1466667!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x391c0b396e95c1d1%3A0xb3a268a735c05273!2sDinanagar%2C%20Punjab%20143531!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin"
-                className="w-full h-full min-h-[380px] border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+            {/* Right: Innovative Espresso-Gold Interactive Map Atelier Console */}
+            <div className="lg:col-span-7 rounded-3xl bg-gradient-to-br from-[#1C0F0A] via-[#140905] to-[#26140D] border-2 border-[#C5A16A] shadow-[0_24px_60px_-15px_rgba(24,12,6,0.42)] p-3 sm:p-4 flex flex-col justify-between gap-3 relative overflow-hidden">
+              {/* Top Cockpit Bar: Title & 3-Mode Lens Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-3 w-3 flex-shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E6C594] opacity-75" />
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-[#C5A16A]" />
+                  </span>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#F2DCB0]">
+                      Shree Ram Market • Dinanagar
+                    </p>
+                    <p className="text-[10px] text-[#E6C594]/65 tracking-wider">
+                      32.1467° N, 75.4608° E • JT Road Landmark
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3-Way Mode Segmented Control */}
+                <div className="inline-flex items-center p-1 rounded-full bg-black/45 border border-[#C5A16A]/40">
+                  {[
+                    { id: "street" as const, label: "Map", IconComp: MapIcon },
+                    { id: "satellite" as const, label: "Satellite", IconComp: Layers },
+                    { id: "atelier" as const, label: "Inside View", IconComp: Eye },
+                  ].map(({ id, label, IconComp }) => {
+                    const active = mapLens === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setMapLens(id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                          active
+                            ? "bg-gradient-to-r from-[#F2DCB0] to-[#C5A16A] text-[#2A170F] shadow-sm"
+                            : "text-[#F2DCB0]/80 hover:text-white"
+                        }`}
+                      >
+                        <IconComp size={12} />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Center Interactive Viewport (Framed Map OR Storefront Interior Tour) */}
+              <div className="relative rounded-2xl overflow-hidden border border-[#C5A16A]/55 bg-[#22120B] h-[340px] sm:h-[395px] flex-1">
+                {/* Architectural Corner Gold Accents */}
+                <FrameCorner className="pointer-events-none absolute top-2.5 left-2.5 z-20 opacity-85" />
+                <FrameCorner className="pointer-events-none absolute bottom-2.5 right-2.5 z-20 rotate-180 opacity-85" />
+
+                {mapLens === "atelier" ? (
+                  /* Mode 3: Interactive Boutique Interior Spotlight */
+                  <div className="relative w-full h-full">
+                    <img
+                      key={activeTourView.id}
+                      src={activeTourView.src}
+                      alt={activeTourView.title}
+                      className="absolute inset-0 w-full h-full object-cover animate-gallery-bg-pan"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#120703] via-[#120703]/30 to-[#120703]/45" />
+
+                    {/* Top Left Store Badge */}
+                    <div className="absolute top-4 left-4 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#180C06]/85 backdrop-blur-md border border-[#C5A16A]/60 text-[11px] font-semibold text-[#F2DCB0]">
+                      <Sparkles size={12} className="text-[#C5A16A]" />
+                      <span>{activeTourView.badge}</span>
+                    </div>
+
+                    {/* Pulsing Animated Store Pin Overlay */}
+                    <div className="hidden sm:flex absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 items-center justify-center pointer-events-none">
+                      <span className="absolute w-16 h-16 rounded-full border-2 border-[#C5A16A] animate-radar-ring" />
+                      <span className="absolute w-16 h-16 rounded-full border border-[#F2DCB0] animate-radar-ring-delayed" />
+                      <div className="px-3.5 py-2 rounded-full bg-[#180C06]/90 backdrop-blur-md border border-[#C5A16A] shadow-xl flex items-center gap-2">
+                        <MapPin size={14} className="text-[#F2DCB0]" />
+                        <span className="text-xs font-bold text-white whitespace-nowrap">
+                          {activeTourView.title}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom View Caption + Interactive Thumbnail Switcher */}
+                    <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                      <div className="bg-[#180C06]/85 backdrop-blur-md border border-[#C5A16A]/45 rounded-xl px-3.5 py-2.5 max-w-md">
+                        <p className="text-xs font-bold text-[#F2DCB0]">{activeTourView.title}</p>
+                        <p className="text-[11px] text-[#EFE3D2]/85 mt-0.5 leading-snug">
+                          {activeTourView.caption}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {ATELIER_TOUR_VIEWS.map((view, idx) => (
+                          <button
+                            key={view.id}
+                            type="button"
+                            onClick={() => setActiveTourIndex(idx)}
+                            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+                              activeTourIndex === idx
+                                ? "bg-[#C5A16A] text-[#1D0F09] border-[#F2DCB0]"
+                                : "bg-[#180C06]/80 text-[#F2DCB0] border-[#C5A16A]/45 hover:bg-[#2E1910]"
+                            }`}
+                          >
+                            {view.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Modes 1 & 2: Framed Live Google Maps (Street / Satellite) */
+                  <>
+                    <iframe
+                      key={mapLens}
+                      title="Karshni Bakers Dinanagar Interactive Google Maps Location"
+                      src={embeddedMapSrc}
+                      className={`w-full h-full border-0 transition-all duration-500 ${
+                        isWarmMapFilter
+                          ? "sepia-[0.24] contrast-[1.06] saturate-[0.9] brightness-[0.95]"
+                          : "contrast-[1.02]"
+                      }`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+
+                    {/* Subtle Inner Edge Vignette */}
+                    <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_32px_rgba(24,12,6,0.35)]" />
+
+                    {/* Top Right Map Mood Filter Toggle (Warm Atelier Gold vs Original Map) */}
+                    <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsWarmMapFilter((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#180C06]/90 hover:bg-[#2A160D] backdrop-blur-md border border-[#C5A16A]/75 text-[#F2DCB0] text-[10px] font-bold uppercase tracking-wider shadow-lg transition-all cursor-pointer"
+                        title="Switch map aesthetic tint"
+                      >
+                        <Sparkles size={11} className="text-[#C5A16A]" />
+                        <span>{isWarmMapFilter ? "Gold Map Tint" : "True Map Color"}</span>
+                      </button>
+                    </div>
+
+                    {/* Floating Animated Pin HUD Card (Bottom-Left) */}
+                    <div className="absolute bottom-3 left-3 z-20 pointer-events-none max-w-[calc(100%-5.5rem)]">
+                      <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#180C06]/92 backdrop-blur-md border border-[#C5A16A]/75 shadow-2xl">
+                        <div className="relative flex items-center justify-center w-8 h-8 flex-shrink-0">
+                          <span className="absolute inset-0 rounded-full border border-[#C5A16A] animate-radar-ring" />
+                          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#F2DCB0] to-[#C5A16A] text-[#2A170F] flex items-center justify-center shadow-sm">
+                            <MapPin size={14} />
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">Karshni Baker's</p>
+                          <p className="text-[10px] text-[#E6C594] truncate">
+                            Near Punjab & Sind Bank • JT Road
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Bottom Interactive Landmark Route Telemetry Console */}
+              <div className="rounded-2xl bg-gradient-to-br from-[#24130C] to-[#120804] border border-[#C5A16A]/45 p-3.5 sm:p-4 space-y-3">
+                {/* Select Starting Landmark Pills */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#E6C594]/85 flex items-center gap-1.5">
+                    <Compass size={12} className="text-[#C5A16A]" />
+                    <span>Instant Route From Landmark:</span>
+                  </span>
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+                    {DINANAGAR_ROUTE_ORIGINS.map((origin) => {
+                      const active = origin.id === activeRouteOrigin.id;
+                      return (
+                        <button
+                          key={origin.id}
+                          type="button"
+                          onClick={() => setSelectedOriginId(origin.id)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+                            active
+                              ? "bg-[#C5A16A] text-[#1D0F09] border-[#F2DCB0] font-bold shadow-sm"
+                              : "bg-white/5 text-[#EFE3D2]/85 border-[#C5A16A]/30 hover:bg-white/10"
+                          }`}
+                        >
+                          {origin.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Animated Golden Signal Telemetry Path + CTAs */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-[#C5A16A]/25">
+                  <div className="flex-1 space-y-1.5 min-w-0">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-semibold text-[#F2DCB0] truncate max-w-[130px] sm:max-w-none">
+                        {activeRouteOrigin.shortLabel}
+                      </span>
+
+                      {/* Animated Route Progress Track */}
+                      <div className="relative flex-1 h-1.5 rounded-full bg-[#3A2117] overflow-hidden min-w-[54px]">
+                        <div className="absolute inset-0 border-t border-dashed border-[#C5A16A]/45 top-0.5" />
+                        <span className="animate-route-signal absolute top-0 bottom-0 w-7 rounded-full bg-gradient-to-r from-transparent via-[#F7E3BD] to-transparent" />
+                      </div>
+
+                      <span className="inline-flex items-center gap-1 font-bold text-[#F2DCB0] whitespace-nowrap">
+                        <Cake size={12} className="text-[#C5A16A]" />
+                        <span>Karshni Baker's</span>
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#E6C594]/80">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-950/75 text-emerald-300 border border-emerald-500/35 font-bold">
+                        {activeRouteOrigin.eta}
+                      </span>
+                      <span className="font-semibold text-[#F2DCB0]">{activeRouteOrigin.distance}</span>
+                      <span className="text-[#EFE3D2]/70 truncate">• {activeRouteOrigin.note}</span>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <a
+                      href={originDirectionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 md:flex-initial py-2 px-3.5 rounded-full bg-gradient-to-r from-[#F2DCB0] to-[#C5A16A] hover:brightness-110 text-[#1E0F09] text-[11px] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-md transition-all whitespace-nowrap"
+                    >
+                      <Navigation size={12} />
+                      <span>Route</span>
+                    </a>
+                    <a
+                      href={gpsDirectionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-3 rounded-full bg-white/10 hover:bg-white/20 text-[#F2DCB0] border border-[#C5A16A]/55 text-[11px] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
+                      title="Open live GPS turn-by-turn directions from your exact location"
+                    >
+                      <LocateFixed size={12} className="text-[#C5A16A]" />
+                      <span>My GPS</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
