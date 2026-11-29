@@ -740,11 +740,11 @@ export function CinematicBakeryExperience() {
                     <Award size={13} />
                     <span>The Heart of Karshni Bakers</span>
                   </div>
-                  <h3 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-white font-medium leading-tight">
-                    "Every celebration cake is a work of edible art, baked with pure dairy butter and unconditional love."
+                  <h3 className="font-gurmukhi-serif text-xl sm:text-3xl lg:text-[2rem] text-[#FFF8EE] font-semibold">
+                    “ਹਰ ਕੇਕ, ਪਿਆਰ ਤੇ <span className="text-[#DFC085]">100% ਸ਼ੁੱਧ ਮੱਖਣ</span> ਨਾਲ ਬਣਾਈ ਇੱਕ ਖੂਬਸੂਰਤ ਕਲਾ ਹੈ।”
                   </h3>
-                  <p className="font-sans text-sm sm:text-base text-[#EFE3D2]/85 mt-3 leading-relaxed">
-                    Under the culinary vision of Manoj Kumar, Karshni Bakers has become Dinanagar's celebrated landmark for artisanal celebration cakes. Rejecting commercial premixes and hydrogenated fats, our bakery upholds the time-tested discipline of baking with 100% pure butter, fine cocoa, and hand-sculpted sugar flowers.
+                  <p className="font-gurmukhi-sans text-sm sm:text-base text-[#EFE3D2]/85 mt-3.5 max-w-2xl">
+                    ਮਨੋਜ ਕੁਮਾਰ ਦੀ ਸੋਚ ਨਾਲ ਦੀਨਾਨਗਰ ਦੀ ਪਛਾਣ — ਬਿਨਾਂ ਕਿਸੇ ਪ੍ਰੀਮਿਕਸ ਜਾਂ ਮਿਲਾਵਟ ਦੇ, ਸਿਰਫ਼ ਸ਼ੁੱਧ ਡੇਅਰੀ ਮੱਖਣ, ਬੈਲਜੀਅਨ ਚਾਕਲੇਟ ਤੇ ਦਿਲੋਂ ਬਣਾਈ ਮਿਠਾਸ।
                   </p>
                 </div>
 

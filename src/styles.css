@@ -1268,6 +1268,18 @@ h4 {
   will-change: transform;
 }
 
+/* Luxury Editorial Gurmukhi Typography */
+.font-gurmukhi-serif {
+  font-family: "Noto Serif Gurmukhi", "Playfair Display", Georgia, serif;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+}
+
+.font-gurmukhi-sans {
+  font-family: "Noto Sans Gurmukhi", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.75;
+}
+
 /* Card image zoom effect */
 .signature-card-img-wrap {
   position: relative;
