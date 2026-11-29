@@ -230,7 +230,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                     window.location.href = "/";
                   }
                 }}
-                className="inline-flex items-center group focus:outline-none cursor-pointer"
+                className="inline-flex items-center group focus:outline-none cursor-pointer transition-opacity duration-500"
                 style={{ opacity: introComplete ? 1 : 0 }}
               >
                 <BrandLogo scrolled={showSolidNavbar} />

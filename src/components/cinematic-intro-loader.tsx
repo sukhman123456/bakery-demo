@@ -2,76 +2,86 @@ import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { REAL_PHOTOS } from "../lib/bakery-data";
 
-// Finished guard so SPA route returns don't replay after full completion or Skip
-let globalIntroHasFinished = false;
+const SESSION_STORAGE_KEY = "karshni_bakers_intro_seen_v2";
+
+// In-memory lock within a single client session lifecycle
+let hasIntroCompletedInMemory = false;
 
 interface CinematicIntroLoaderProps {
   onComplete: () => void;
 }
 
+const BRAND_WORDS = ["KARSHNI", "BAKERS"] as const;
+const TAGLINE_WORDS = ["BAKED", "WITH", "LOVE,", "MADE", "TO", "DELIGHT"] as const;
+
 export function CinematicIntroLoader({ onComplete }: CinematicIntroLoaderProps) {
-  const [isFinished, setIsFinished] = useState(() => {
-    if (globalIntroHasFinished) return true;
-    if (typeof window !== "undefined" && (window as any).__KARSHNI_INTRO_DONE__) {
-      return true;
-    }
-    return false;
-  });
+  const [isFinished, setIsFinished] = useState(false);
 
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  const hasTriggeredDismissRef = useRef(false);
+  const hasDismissedRef = useRef(false);
   const originalOverflowRef = useRef<string>("");
 
   const overlayRef = useRef<HTMLDivElement>(null);
-  const backdropPhotoRef = useRef<HTMLImageElement>(null);
+  const curtainLeftRef = useRef<HTMLDivElement>(null);
+  const curtainRightRef = useRef<HTMLDivElement>(null);
+  const ambientGlowRef = useRef<HTMLDivElement>(null);
+  const roseGlowRef = useRef<HTMLDivElement>(null);
+  const sunbeamRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const haloGlowRef = useRef<HTMLDivElement>(null);
-  const orbitalRingRef = useRef<HTMLDivElement>(null);
-  const outerFrameRef = useRef<HTMLDivElement>(null);
-  const topEyebrowRef = useRef<HTMLDivElement>(null);
-  const bottomFooterRef = useRef<HTMLDivElement>(null);
-  const progressFillRef = useRef<HTMLDivElement>(null);
+
+  const stageContentRef = useRef<HTMLDivElement>(null);
+  const topSealRef = useRef<HTMLDivElement>(null);
+
+  const ringOuterRef = useRef<SVGSVGElement>(null);
+  const ringInnerRef = useRef<SVGSVGElement>(null);
+  const logoWrapRef = useRef<HTMLDivElement>(null);
+  const logoImgRef = useRef<HTMLImageElement>(null);
+  const logoSheenRef = useRef<HTMLDivElement>(null);
+
+  const dividerWrapRef = useRef<HTMLDivElement>(null);
+  const ruleLeftRef = useRef<HTMLSpanElement>(null);
+  const ruleRightRef = useRef<HTMLSpanElement>(null);
+  const diamondRef = useRef<HTMLSpanElement>(null);
+
+  const titleWrapRef = useRef<HTMLHeadingElement>(null);
+  const subtitleRuleRef = useRef<HTMLSpanElement>(null);
+  const taglineRef = useRef<HTMLParagraphElement>(null);
+
+  const footerWrapRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
   const skipBtnRef = useRef<HTMLButtonElement>(null);
 
-  const logoWrapperRef = useRef<HTMLDivElement>(null);
-  const crestRef = useRef<HTMLDivElement>(null);
-  const crestLinerRef = useRef<SVGGElement>(null);
-  const crestSwirlRef = useRef<SVGGElement>(null);
-  const crestCrownRef = useRef<SVGGElement>(null);
-  const karshniRef = useRef<HTMLSpanElement>(null);
-  const bakersRef = useRef<HTMLSpanElement>(null);
-  const taglineLineLeftRef = useRef<HTMLSpanElement>(null);
-  const taglineTextRef = useRef<HTMLSpanElement>(null);
-  const taglineLineRightRef = useRef<HTMLSpanElement>(null);
-  const sheenRef = useRef<HTMLDivElement>(null);
+  const dismissIntro = () => {
+    if (hasDismissedRef.current) return;
+    hasDismissedRef.current = true;
+    hasIntroCompletedInMemory = true;
 
-  const finalizeAndUnmount = () => {
-    if (hasTriggeredDismissRef.current) return;
-    hasTriggeredDismissRef.current = true;
-    globalIntroHasFinished = true;
+    try {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage quota or private browsing errors
+    }
 
     if (typeof window !== "undefined") {
       (window as any).__KARSHNI_INTRO_DONE__ = true;
     }
 
-    const targetEl = document.getElementById("header-brand-logo");
-    if (targetEl) {
-      targetEl.style.opacity = "1";
+    const headerLogo = document.getElementById("header-brand-logo");
+    if (headerLogo) {
+      headerLogo.style.opacity = "1";
     }
 
     document.body.style.overflow = originalOverflowRef.current || "";
-    if (overlayRef.current) {
-      overlayRef.current.style.display = "none";
-    }
     setIsFinished(true);
     onCompleteRef.current?.();
   };
 
-  // High-DPI Floating 24K Gold Bokeh Canvas Particles
+  // Subtle Sifted Flour & Champagne Gold Dust Particle Canvas (60 FPS)
   useEffect(() => {
-    if (typeof window === "undefined" || isFinished || globalIntroHasFinished) return;
+    if (typeof window === "undefined" || isFinished) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const canvas = canvasRef.current;
@@ -79,11 +89,11 @@ export function CinematicIntroLoader({ onComplete }: CinematicIntroLoaderProps) 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animId = 0;
+    let rafId = 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
 
-    const setupCanvas = () => {
+    const handleResize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -92,576 +102,676 @@ export function CinematicIntroLoader({ onComplete }: CinematicIntroLoaderProps) 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    setupCanvas();
-    window.addEventListener("resize", setupCanvas);
+    handleResize();
+    window.addEventListener("resize", handleResize);
 
-    const count = width < 768 ? 36 : 58;
-    const particles = Array.from({ length: count }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      radius: Math.random() * 2.4 + 0.7,
-      vy: -(Math.random() * 0.42 + 0.14),
-      vx: (Math.random() - 0.5) * 0.22,
-      baseAlpha: Math.random() * 0.55 + 0.2,
-      phase: Math.random() * Math.PI * 2,
-      pulseSpeed: Math.random() * 0.024 + 0.012,
-    }));
+    const particleCount = width < 640 ? 34 : width < 1024 ? 46 : 60;
+
+    interface FlourGoldParticle {
+      x: number;
+      y: number;
+      size: number;
+      vy: number;
+      vx: number;
+      driftPhase: number;
+      driftSpeed: number;
+      alpha: number;
+      kind: "flour" | "gold" | "rose";
+    }
+
+    const particles: FlourGoldParticle[] = Array.from({ length: particleCount }, (_, idx) => {
+      const mod = idx % 5;
+      const kind: FlourGoldParticle["kind"] = mod === 0 || mod === 2 ? "gold" : mod === 4 ? "rose" : "flour";
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: kind === "gold" ? Math.random() * 2.1 + 0.9 : kind === "rose" ? Math.random() * 1.8 + 0.8 : Math.random() * 3.4 + 1.5,
+        vy: kind === "gold" ? -(Math.random() * 0.34 + 0.12) : Math.random() * 0.28 + 0.08,
+        vx: (Math.random() - 0.5) * 0.22,
+        driftPhase: Math.random() * Math.PI * 2,
+        driftSpeed: Math.random() * 0.018 + 0.009,
+        alpha: kind === "gold" ? Math.random() * 0.55 + 0.25 : kind === "rose" ? Math.random() * 0.35 + 0.15 : Math.random() * 0.48 + 0.16,
+        kind,
+      };
+    });
 
     let tick = 0;
-    const render = () => {
+    const drawFrame = () => {
       ctx.clearRect(0, 0, width, height);
       tick += 1;
 
       for (const p of particles) {
         p.y += p.vy;
-        p.x += p.vx;
+        p.x += p.vx + Math.sin(tick * p.driftSpeed + p.driftPhase) * 0.16;
 
-        if (p.y < -12) {
-          p.y = height + 12;
+        if (p.y < -16) {
+          p.y = height + 16;
+          p.x = Math.random() * width;
+        } else if (p.y > height + 16) {
+          p.y = -16;
           p.x = Math.random() * width;
         }
-        if (p.x < -12) p.x = width + 12;
-        if (p.x > width + 12) p.x = -12;
+        if (p.x < -16) p.x = width + 16;
+        if (p.x > width + 16) p.x = -16;
 
-        const twinkle = 0.72 + Math.sin(tick * p.pulseSpeed + p.phase) * 0.28;
-        const alpha = Math.max(0.08, Math.min(0.92, p.baseAlpha * twinkle));
+        const pulse = 0.72 + Math.sin(tick * p.driftSpeed * 1.35 + p.driftPhase) * 0.28;
+        const opacity = Math.max(0.08, Math.min(0.85, p.alpha * pulse));
 
-        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.5);
-        grad.addColorStop(0, `rgba(255, 240, 194, ${alpha})`);
-        grad.addColorStop(0.45, `rgba(223, 192, 133, ${alpha * 0.72})`);
-        grad.addColorStop(1, "rgba(223, 192, 133, 0)");
-
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius * 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.kind === "gold") {
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.5);
+          g.addColorStop(0, `rgba(197, 164, 119, ${opacity})`);
+          g.addColorStop(0.5, `rgba(216, 198, 178, ${opacity * 0.58})`);
+          g.addColorStop(1, "rgba(197, 164, 119, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === "rose") {
+          const r = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.2);
+          r.addColorStop(0, `rgba(201, 157, 145, ${opacity})`);
+          r.addColorStop(0.6, `rgba(201, 157, 145, ${opacity * 0.35})`);
+          r.addColorStop(1, "rgba(201, 157, 145, 0)");
+          ctx.fillStyle = r;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const f = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2.0);
+          f.addColorStop(0, `rgba(255, 252, 246, ${opacity})`);
+          f.addColorStop(0.6, `rgba(233, 223, 209, ${opacity * 0.55})`);
+          f.addColorStop(1, "rgba(245, 239, 229, 0)");
+          ctx.fillStyle = f;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 2.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      animId = requestAnimationFrame(render);
+      rafId = requestAnimationFrame(drawFrame);
     };
 
-    animId = requestAnimationFrame(render);
+    rafId = requestAnimationFrame(drawFrame);
 
     return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener("resize", setupCanvas);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", handleResize);
     };
   }, [isFinished]);
 
-  // Master Choreography Timeline (~6.8 seconds total, unhurried & StrictMode-safe)
+  // Single-Pass Atomic GSAP Choreography (Zero SSR Double-Flash)
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    if (
-      globalIntroHasFinished ||
-      (window as any).__KARSHNI_INTRO_DONE__ ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      finalizeAndUnmount();
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || hasIntroCompletedInMemory || (window as any).__KARSHNI_INTRO_DONE__) {
+      dismissIntro();
+      return;
+    }
+
+    // Play once per browser session during navigation between pages;
+    // still allows explicit reload (F5 / Ctrl+R) or ?intro=1 preview
+    let skipBecauseSeen = false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const forceReplay = params.has("intro") || params.has("replay");
+      const navEntries = performance.getEntriesByType?.("navigation") as PerformanceNavigationTiming[] | undefined;
+      const navType = navEntries?.[0]?.type;
+      const seenInSession = sessionStorage.getItem(SESSION_STORAGE_KEY) === "1";
+
+      if (!forceReplay && seenInSession && navType !== "reload") {
+        skipBecauseSeen = true;
+      }
+    } catch {
+      skipBecauseSeen = false;
+    }
+
+    if (skipBecauseSeen) {
+      dismissIntro();
       return;
     }
 
     let isCancelled = false;
-    let activeFlightTween: gsap.core.Tween | null = null;
-    let fadeChromeTween: gsap.core.Tween | null = null;
-    let fadeOverlayTween: gsap.core.Tween | null = null;
-    let timeline: gsap.core.Timeline | null = null;
+    let mainTimeline: gsap.core.Timeline | null = null;
 
     originalOverflowRef.current = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
+    // Failsafe unlock timer so user can never be stuck on intro
+    const failsafeTimer = window.setTimeout(() => {
+      if (!hasDismissedRef.current) {
+        mainTimeline?.kill();
+        dismissIntro();
+      }
+    }, 8200);
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        timeline?.kill();
-        activeFlightTween?.kill();
-        fadeChromeTween?.kill();
-        fadeOverlayTween?.kill();
-        finalizeAndUnmount();
+        mainTimeline?.kill();
+        dismissIntro();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
 
     const ctx = gsap.context(() => {
-      // Set crisp initial states before first visible frame
-      gsap.set(backdropPhotoRef.current, { scale: 1.08, opacity: 0 });
-      gsap.set(haloGlowRef.current, { scale: 0.45, opacity: 0 });
-      gsap.set(orbitalRingRef.current, { scale: 0.72, opacity: 0, rotation: -35 });
-      gsap.set(outerFrameRef.current, { opacity: 0, scale: 0.96 });
-      gsap.set(topEyebrowRef.current, { opacity: 0, y: -14, letterSpacing: "0.42em" });
-      gsap.set(bottomFooterRef.current, { opacity: 0, y: 14 });
-      gsap.set(progressFillRef.current, { scaleX: 0, transformOrigin: "left center" });
-      gsap.set(skipBtnRef.current, { opacity: 0, y: 10 });
+      const letterNodes = titleWrapRef.current?.querySelectorAll(".intro-brand-char") ?? [];
+      const taglineWords = taglineRef.current?.querySelectorAll(".intro-tagline-word") ?? [];
 
-      gsap.set(crestRef.current, { scale: 0.82, opacity: 0 });
-      gsap.set(crestLinerRef.current, { y: 10, opacity: 0 });
-      gsap.set(crestSwirlRef.current, { y: -8, scale: 0.85, opacity: 0, transformOrigin: "center bottom" });
-      gsap.set(crestCrownRef.current, { scale: 0, opacity: 0, rotation: -20, transformOrigin: "27px 13.5px" });
+      // Prepare crisp starting transforms while everything stays cleanly hidden (no flash)
+      gsap.set(ambientGlowRef.current, { scale: 0.55, opacity: 0 });
+      gsap.set(roseGlowRef.current, { scale: 0.65, opacity: 0 });
+      gsap.set(sunbeamRef.current, { opacity: 0, scaleY: 0.6 });
+      gsap.set(frameRef.current, { opacity: 0, scale: 0.985 });
+      gsap.set(topSealRef.current, { opacity: 0, y: -10 });
 
-      gsap.set(karshniRef.current, {
+      gsap.set(ringOuterRef.current, { opacity: 0, scale: 0.8, rotation: -30 });
+      gsap.set(ringInnerRef.current, { opacity: 0, scale: 0.84, rotation: 25 });
+      gsap.set(logoWrapRef.current, {
         opacity: 0,
-        y: 10,
-        clipPath: "inset(-18% 100% -18% 0%)",
+        scale: 0.88,
+        clipPath: "circle(12% at 50% 50%)",
       });
-      gsap.set(bakersRef.current, {
-        opacity: 0,
-        x: -10,
-        letterSpacing: "0.44em",
-      });
-      gsap.set(taglineTextRef.current, { opacity: 0, letterSpacing: "0.34em" });
-      gsap.set([taglineLineLeftRef.current, taglineLineRightRef.current], {
-        scaleX: 0,
-        opacity: 0,
-      });
-      gsap.set(sheenRef.current, { xPercent: -140, opacity: 0 });
+      gsap.set(logoSheenRef.current, { xPercent: -155, opacity: 0 });
 
-      // Ignite ambient backdrop & halo at t=0 immediately (no black pause while fonts settle)
-      gsap.to(backdropPhotoRef.current, { opacity: 0.16, scale: 1.0, duration: 2.8, ease: "power2.out" });
-      gsap.to(haloGlowRef.current, { scale: 1.15, opacity: 0.92, duration: 1.6, ease: "power2.out" });
+      gsap.set([ruleLeftRef.current, ruleRightRef.current], { scaleX: 0, opacity: 0 });
+      gsap.set(diamondRef.current, { scale: 0, opacity: 0, rotation: 45 });
 
-      const startSequence = () => {
-        if (isCancelled || hasTriggeredDismissRef.current) return;
+      gsap.set(letterNodes, { opacity: 0, y: "105%" });
+      gsap.set(subtitleRuleRef.current, { scaleX: 0, opacity: 0 });
+      gsap.set(taglineWords, { opacity: 0, y: 8 });
+
+      gsap.set(footerWrapRef.current, { opacity: 0, y: 10 });
+      gsap.set(progressBarRef.current, { scaleX: 0, transformOrigin: "left center" });
+
+      const beginChoreography = () => {
+        if (isCancelled || hasDismissedRef.current) return;
+
+        // Mark session seen once choreography genuinely launches so SPA returns won't replay
+        try {
+          sessionStorage.setItem(SESSION_STORAGE_KEY, "1");
+        } catch {
+          // Ignore
+        }
 
         const tl = gsap.timeline();
-        timeline = tl;
+        mainTimeline = tl;
 
-        // -------------------------------------------------------------
-        // BEAT 1 (0.0s – 1.3s): Framing Chrome & Progress Bar
-        // -------------------------------------------------------------
+        // -----------------------------------------------------------
+        // BEAT 1 (0.0s – 1.4s): Sunlit Ivory Center Light & Architectural Chrome
+        // -----------------------------------------------------------
         tl.to(
-          orbitalRingRef.current,
-          { scale: 1, opacity: 0.55, rotation: 0, duration: 1.7, ease: "power2.out" },
+          ambientGlowRef.current,
+          { scale: 1.08, opacity: 1, duration: 1.65, ease: "power2.out" },
           0
         )
           .to(
-            outerFrameRef.current,
-            { opacity: 1, scale: 1, duration: 1.15, ease: "power2.out" },
+            roseGlowRef.current,
+            { scale: 1.02, opacity: 0.88, duration: 1.8, ease: "power2.out" },
             0.1
           )
           .to(
-            topEyebrowRef.current,
-            { opacity: 1, y: 0, letterSpacing: "0.28em", duration: 1.05, ease: "power2.out" },
-            0.25
+            sunbeamRef.current,
+            { opacity: 0.55, scaleY: 1, duration: 1.7, ease: "power2.out" },
+            0.15
           )
           .to(
-            [bottomFooterRef.current, skipBtnRef.current],
-            { opacity: 1, y: 0, duration: 0.85, ease: "power2.out" },
+            frameRef.current,
+            { opacity: 1, scale: 1, duration: 1.15, ease: "power2.out" },
+            0.15
+          )
+          .to(
+            topSealRef.current,
+            { opacity: 1, y: 0, duration: 0.95, ease: "power2.out" },
             0.35
           )
           .to(
-            progressFillRef.current,
-            { scaleX: 1, duration: 5.2, ease: "none" },
-            0.1
-          );
-
-        // -------------------------------------------------------------
-        // BEAT 2 (0.45s – 2.0s): Layered Sculpted Crest Assembly
-        // -------------------------------------------------------------
-        tl.to(
-          crestRef.current,
-          { opacity: 1, scale: 1, duration: 0.85, ease: "power2.out" },
-          0.45
-        )
-          .to(
-            crestLinerRef.current,
-            { y: 0, opacity: 1, duration: 0.75, ease: "power3.out" },
-            0.5
+            footerWrapRef.current,
+            { opacity: 1, y: 0, duration: 0.85, ease: "power2.out" },
+            0.4
           )
           .to(
-            crestSwirlRef.current,
-            { y: 0, scale: 1, opacity: 1, duration: 0.85, ease: "back.out(1.4)" },
-            0.85
-          )
-          .to(
-            crestCrownRef.current,
-            { scale: 1, opacity: 1, rotation: 0, duration: 0.75, ease: "back.out(1.9)" },
-            1.2
+            progressBarRef.current,
+            { scaleX: 1, duration: 4.85, ease: "power1.inOut" },
+            0.25
           );
 
-        // -------------------------------------------------------------
-        // BEAT 3 (1.4s – 3.4s): Calligraphy Script & Tracking Reveal
-        // -------------------------------------------------------------
+        // -----------------------------------------------------------
+        // BEAT 2 (0.35s – 2.1s): Orbiting Filigree Rings & Seamless Iris Logo Reveal
+        // -----------------------------------------------------------
         tl.to(
-          karshniRef.current,
-          {
-            opacity: 1,
-            y: 0,
-            clipPath: "inset(-18% 0% -18% 0%)",
-            duration: 1.35,
-            ease: "power2.inOut",
-          },
-          1.4
+          ringOuterRef.current,
+          { opacity: 0.72, scale: 1, rotation: 18, duration: 5.5, ease: "none" },
+          0.3
         )
           .to(
-            bakersRef.current,
+            ringInnerRef.current,
+            { opacity: 0.58, scale: 1, rotation: -16, duration: 5.5, ease: "none" },
+            0.35
+          )
+          .to(
+            logoWrapRef.current,
             {
               opacity: 1,
-              x: 0,
-              letterSpacing: "0.22em",
-              duration: 1.15,
+              scale: 1,
+              clipPath: "circle(78% at 50% 50%)",
+              duration: 1.55,
               ease: "power3.out",
             },
-            2.0
-          )
-          .to(
-            taglineTextRef.current,
-            { opacity: 1, letterSpacing: "0.24em", duration: 1.0, ease: "power2.out" },
-            2.5
-          )
-          .to(
-            [taglineLineLeftRef.current, taglineLineRightRef.current],
-            { scaleX: 1, opacity: 0.75, duration: 0.9, ease: "power2.out" },
-            2.55
+            0.4
           );
 
-        // -------------------------------------------------------------
-        // BEAT 4 (3.4s – 5.35s): 2s Royal Showcase Hold & Gold Sheen Sweep
-        // -------------------------------------------------------------
+        // -----------------------------------------------------------
+        // BEAT 3 (1.45s – 2.85s): Gold Filigree Divider & Hot-Foil Masked Letters
+        // -----------------------------------------------------------
         tl.to(
-          sheenRef.current,
-          { opacity: 1, xPercent: 180, duration: 1.35, ease: "power2.inOut" },
-          3.55
-        );
+          diamondRef.current,
+          { scale: 1, opacity: 1, duration: 0.65, ease: "back.out(1.7)" },
+          1.35
+        )
+          .to(
+            [ruleLeftRef.current, ruleRightRef.current],
+            { scaleX: 1, opacity: 1, duration: 0.95, ease: "power2.out" },
+            1.4
+          )
+          .to(
+            letterNodes,
+            {
+              opacity: 1,
+              y: "0%",
+              duration: 0.68,
+              stagger: 0.04,
+              ease: "power3.out",
+            },
+            1.55
+          );
 
-        // -------------------------------------------------------------
-        // BEAT 5 (5.35s – 6.75s): Smooth Dissolve & Zero-Warp Flight to Navbar
-        // -------------------------------------------------------------
-        tl.add(() => {
-          if (isCancelled || hasTriggeredDismissRef.current) return;
+        // -----------------------------------------------------------
+        // BEAT 4 (2.3s – 4.7s): Champagne Gold Light Sweep & Word-by-Word Tagline
+        // -----------------------------------------------------------
+        tl.to(
+          logoSheenRef.current,
+          {
+            opacity: 1,
+            xPercent: 185,
+            duration: 1.55,
+            ease: "power2.inOut",
+          },
+          2.2
+        )
+          .to(
+            subtitleRuleRef.current,
+            { scaleX: 1, opacity: 0.85, duration: 0.75, ease: "power2.out" },
+            2.35
+          )
+          .to(
+            taglineWords,
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.72,
+              stagger: 0.09,
+              ease: "power2.out",
+            },
+            2.45
+          );
 
-          const targetEl = document.getElementById("header-brand-logo");
-          const logoEl = logoWrapperRef.current;
-
-          fadeChromeTween = gsap.to(
-            [
-              outerFrameRef.current,
-              topEyebrowRef.current,
-              bottomFooterRef.current,
-              skipBtnRef.current,
-              orbitalRingRef.current,
-              haloGlowRef.current,
-            ],
+        // -----------------------------------------------------------
+        // BEAT 5 (4.75s – 6.1s): Centerpiece Lift + Two-Panel Silk Curtain Unveil
+        // -----------------------------------------------------------
+        tl.to(
+          stageContentRef.current,
+          {
+            opacity: 0,
+            scale: 1.03,
+            y: -14,
+            duration: 0.75,
+            ease: "power2.inOut",
+          },
+          4.75
+        )
+          .to(
+            [frameRef.current, topSealRef.current, footerWrapRef.current, canvasRef.current],
+            {
+              opacity: 0,
+              duration: 0.55,
+              ease: "power2.in",
+            },
+            4.8
+          )
+          .to(
+            curtainLeftRef.current,
+            {
+              xPercent: -102,
+              duration: 1.05,
+              ease: "power3.inOut",
+            },
+            5.0
+          )
+          .to(
+            curtainRightRef.current,
+            {
+              xPercent: 102,
+              duration: 1.05,
+              ease: "power3.inOut",
+            },
+            5.0
+          )
+          .to(
+            overlayRef.current,
             {
               opacity: 0,
               duration: 0.45,
-              ease: "power2.in",
-            }
+              ease: "power2.out",
+              onComplete: () => {
+                dismissIntro();
+              },
+            },
+            5.75
           );
-
-          if (targetEl && logoEl) {
-            const targetRect = targetEl.getBoundingClientRect();
-            const currentRect = logoEl.getBoundingClientRect();
-
-            const targetCenterX = targetRect.left + targetRect.width / 2;
-            const targetCenterY = targetRect.top + targetRect.height / 2;
-            const currentCenterX = currentRect.left + currentRect.width / 2;
-            const currentCenterY = currentRect.top + currentRect.height / 2;
-
-            const deltaX = targetCenterX - currentCenterX;
-            const deltaY = targetCenterY - currentCenterY;
-
-            const uniformScale = Math.min(
-              targetRect.width / Math.max(currentRect.width, 1),
-              targetRect.height / Math.max(currentRect.height, 1)
-            );
-
-            activeFlightTween = gsap.to(logoEl, {
-              x: deltaX,
-              y: deltaY,
-              scale: uniformScale,
-              duration: 1.35,
-              ease: "power3.inOut",
-              onComplete: () => {
-                finalizeAndUnmount();
-              },
-            });
-
-            fadeOverlayTween = gsap.to(overlayRef.current, {
-              opacity: 0,
-              duration: 1.05,
-              ease: "power2.inOut",
-              delay: 0.35,
-            });
-          } else {
-            fadeOverlayTween = gsap.to(overlayRef.current, {
-              opacity: 0,
-              duration: 0.8,
-              ease: "power2.inOut",
-              onComplete: () => {
-                finalizeAndUnmount();
-              },
-            });
-          }
-        }, 5.35);
       };
 
-      const fontWait = document.fonts?.ready ?? Promise.resolve();
-      const maxWait = new Promise<void>((resolve) => setTimeout(resolve, 400));
-      void Promise.race([fontWait, maxWait]).then(startSequence);
+      // Synchronize fonts + logo image decode cleanly before firing frame 1
+      const fontReady = document.fonts?.ready ?? Promise.resolve();
+      const imgReady =
+        logoImgRef.current && typeof logoImgRef.current.decode === "function"
+          ? logoImgRef.current.decode().catch(() => undefined)
+          : Promise.resolve();
+      const timeoutGuard = new Promise<void>((resolve) => setTimeout(resolve, 420));
+
+      void Promise.race([Promise.all([fontReady, imgReady]), timeoutGuard]).then(
+        beginChoreography
+      );
     });
 
     return () => {
       isCancelled = true;
+      window.clearTimeout(failsafeTimer);
       window.removeEventListener("keydown", handleKeyDown);
-      timeline?.kill();
-      activeFlightTween?.kill();
-      fadeChromeTween?.kill();
-      fadeOverlayTween?.kill();
+      mainTimeline?.kill();
       ctx.revert();
       document.body.style.overflow = originalOverflowRef.current || "";
     };
   }, []);
 
-  const handleSkip = () => {
-    finalizeAndUnmount();
-  };
-
-  if (isFinished || globalIntroHasFinished) return null;
+  if (isFinished) return null;
 
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-[9999] bg-[#0B0402] flex flex-col items-center justify-between overflow-hidden select-none pointer-events-auto"
-      style={{
-        background: "radial-gradient(circle at center, #261209 0%, #120703 62%, #070201 100%)",
-      }}
+      className="fixed inset-0 z-[9999] flex flex-col items-center justify-between overflow-hidden select-none pointer-events-auto"
       role="dialog"
-      aria-label="Karshni Baker's Opening Presentation"
+      aria-label="Welcome to Karshni Bakers"
       aria-modal="true"
     >
-      {/* 1. Soft Atelier Hero Texture Backdrop */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <img
-          ref={backdropPhotoRef}
-          src={REAL_PHOTOS.hero}
-          alt=""
-          aria-hidden="true"
-          className="w-full h-full object-cover blur-[6px] opacity-0 will-change-transform"
-        />
+      {/* Split Warm Ivory Silk Curtain Backdrop Panels (part gracefully on exit) */}
+      <div
+        ref={curtainLeftRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/2 will-change-transform"
+        style={{
+          background:
+            "radial-gradient(ellipse 140% 90% at 100% 44%, #FBF7F0 0%, #F5EFE5 52%, #E9DFD1 100%)",
+        }}
+      />
+      <div
+        ref={curtainRightRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 w-1/2 will-change-transform"
+        style={{
+          background:
+            "radial-gradient(ellipse 140% 90% at 0% 44%, #FBF7F0 0%, #F5EFE5 52%, #E9DFD1 100%)",
+        }}
+      />
+
+      {/* Fine Patisserie Linen Weave Texture */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.22]"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(216,198,178,0.24) 3px, rgba(216,198,178,0.24) 4px), repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(216,198,178,0.2) 3px, rgba(216,198,178,0.2) 4px)",
+        }}
+      />
+
+      {/* Luxury Fine Cotton Paper Grain Texture */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.048] mix-blend-multiply"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paperGrain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paperGrain)'/%3E%3C/svg%3E\")",
+        }}
+      />
+
+      {/* Gradual Center Golden Sunlight, Beam & Dusty Rose Ambient Glow */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <div
-          className="absolute inset-0"
+          ref={sunbeamRef}
+          className="opacity-0 absolute w-[260px] sm:w-[460px] h-[90vh] -skew-x-12 blur-3xl will-change-transform"
           style={{
             background:
-              "radial-gradient(circle at center, rgba(24,11,5,0.45) 0%, rgba(12,5,2,0.86) 65%, rgba(6,2,1,0.97) 100%)",
+              "linear-gradient(180deg, rgba(197,164,119,0.16) 0%, rgba(255,248,238,0.28) 45%, rgba(201,157,145,0.12) 100%)",
+          }}
+        />
+        <div
+          ref={ambientGlowRef}
+          className="opacity-0 w-[340px] h-[340px] sm:w-[560px] sm:h-[560px] rounded-full blur-3xl will-change-transform"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(197,164,119,0.3) 0%, rgba(216,198,178,0.18) 48%, rgba(245,239,229,0) 76%)",
+          }}
+        />
+        <div
+          ref={roseGlowRef}
+          className="opacity-0 absolute w-[240px] h-[240px] sm:w-[410px] sm:h-[410px] rounded-full blur-3xl will-change-transform"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(201,157,145,0.22) 0%, rgba(233,223,209,0.08) 54%, transparent 78%)",
           }}
         />
       </div>
 
-      {/* 2. Live 24K Gold Dust Canvas Layer */}
-      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 w-full h-full z-[2]" />
+      {/* Hardware-Accelerated Flour & Champagne Gold Dust Particle Canvas */}
+      <canvas
+        ref={canvasRef}
+        className="pointer-events-none absolute inset-0 w-full h-full z-[2]"
+      />
 
-      {/* 3. Ambient Spotlight Halo & Orbital Hairline Ring */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-[3]">
-        <div
-          ref={haloGlowRef}
-          className="w-[340px] h-[340px] sm:w-[580px] sm:h-[580px] rounded-full bg-gradient-radial from-[#DFC085]/28 via-[#5E3822]/15 to-transparent blur-3xl will-change-transform"
-        />
-        <div
-          ref={orbitalRingRef}
-          className="absolute w-[290px] h-[290px] sm:w-[440px] sm:h-[440px] rounded-full border border-[#DFC085]/18 shadow-[inset_0_0_50px_rgba(223,192,133,0.06)] will-change-transform"
-        />
+      {/* Architectural Filigree Perimeter Frame */}
+      <div
+        ref={frameRef}
+        aria-hidden="true"
+        className="opacity-0 pointer-events-none absolute inset-3.5 sm:inset-7 md:inset-10 z-[3] rounded-2xl sm:rounded-3xl border border-[#D8C6B2]/80 shadow-[inset_0_0_55px_rgba(197,164,119,0.09)]"
+      >
+        <div className="hidden sm:block absolute inset-2 rounded-2xl border border-[#C5A477]/20" />
+        <span className="absolute -top-[1px] -left-[1px] w-5 h-5 sm:w-7 sm:h-7 border-t-2 border-l-2 border-[#C5A477] rounded-tl-xl sm:rounded-tl-2xl" />
+        <span className="absolute -top-[1px] -right-[1px] w-5 h-5 sm:w-7 sm:h-7 border-t-2 border-r-2 border-[#C5A477] rounded-tr-xl sm:rounded-tr-2xl" />
+        <span className="absolute -bottom-[1px] -left-[1px] w-5 h-5 sm:w-7 sm:h-7 border-b-2 border-l-2 border-[#C5A477] rounded-bl-xl sm:rounded-bl-2xl" />
+        <span className="absolute -bottom-[1px] -right-[1px] w-5 h-5 sm:w-7 sm:h-7 border-b-2 border-r-2 border-[#C5A477] rounded-br-xl sm:rounded-br-2xl" />
       </div>
 
-      {/* 4. Subtle Architectural Gold Corner Frame */}
-      <div
-        ref={outerFrameRef}
-        className="pointer-events-none absolute inset-4 sm:inset-7 md:inset-10 z-[4] border border-[#C69A52]/20 rounded-2xl sm:rounded-3xl"
-      >
-        <span className="absolute -top-[1px] -left-[1px] w-5 h-5 border-t-2 border-l-2 border-[#DFC085] rounded-tl-xl" />
-        <span className="absolute -top-[1px] -right-[1px] w-5 h-5 border-t-2 border-r-2 border-[#DFC085] rounded-tr-xl" />
-        <span className="absolute -bottom-[1px] -left-[1px] w-5 h-5 border-b-2 border-l-2 border-[#DFC085] rounded-bl-xl" />
-        <span className="absolute -bottom-[1px] -right-[1px] w-5 h-5 border-b-2 border-r-2 border-[#DFC085] rounded-br-xl" />
+      {/* Top Subtle Maison Seal */}
+      <div ref={topSealRef} className="opacity-0 relative z-10 pt-8 sm:pt-12 px-6 text-center pointer-events-none">
+        <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-[#E9DFD1]/65 border border-[#C5A477]/45 backdrop-blur-xs">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#C5A477]" />
+          <span className="text-[9.5px] sm:text-[10.5px] font-serif uppercase tracking-[0.26em] text-[#382820]/85 font-medium">
+            Maison Pâtisserie • Dinanagar
+          </span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#C99D91]" />
+        </div>
       </div>
 
-      {/* 5. Top Eyebrow Location Crest */}
+      {/* Centerpiece: Gilded Cameo Medallion Logo + Hot-Foil Stamped Typography */}
       <div
-        ref={topEyebrowRef}
-        className="relative z-10 pt-10 sm:pt-14 px-6 text-center pointer-events-none"
+        ref={stageContentRef}
+        className="relative z-10 w-full max-w-2xl mx-auto px-5 sm:px-8 flex flex-col items-center justify-center text-center will-change-transform"
       >
-        <span className="inline-flex items-center gap-2 text-[10px] sm:text-xs font-serif uppercase text-[#DFC085]/85 tracking-[0.28em]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#DFC085]" />
-          <span>Baked With Love • Dinanagar</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#DFC085]" />
-        </span>
-      </div>
+        {/* Logo Cameo Stage with Orbiting Concentric Gold Rings */}
+        <div className="relative flex items-center justify-center py-2">
+          {/* Outer Fine Dotted Orbital Gold Ring */}
+          <svg
+            ref={ringOuterRef}
+            viewBox="0 0 420 420"
+            className="opacity-0 pointer-events-none absolute w-[290px] h-[290px] xs:w-[330px] xs:h-[330px] sm:w-[410px] sm:h-[410px] md:w-[455px] md:h-[455px] will-change-transform"
+            fill="none"
+          >
+            <circle
+              cx="210"
+              cy="210"
+              r="204"
+              stroke="#C5A477"
+              strokeWidth="0.9"
+              strokeDasharray="2 7"
+              opacity="0.7"
+            />
+            <circle cx="210" cy="6" r="2.8" fill="#C5A477" />
+            <circle cx="210" cy="414" r="2.8" fill="#C99D91" />
+          </svg>
 
-      {/* 6. Centered Morphable Brand Showcase (Matches Header BrandLogo Proportions 2:1) */}
-      <div
-        ref={logoWrapperRef}
-        className="relative z-20 flex flex-col items-center justify-center px-4 will-change-transform pointer-events-none"
-      >
-        {/* Specular Light Sheen Sweeping Across Emblem */}
-        <div className="absolute inset-0 overflow-hidden rounded-full pointer-events-none">
+          {/* Inner Fine Solid Filigree Ring */}
+          <svg
+            ref={ringInnerRef}
+            viewBox="0 0 380 380"
+            className="opacity-0 pointer-events-none absolute w-[262px] h-[262px] xs:w-[298px] xs:h-[298px] sm:w-[372px] sm:h-[372px] md:w-[414px] md:h-[414px] will-change-transform"
+            fill="none"
+          >
+            <circle
+              cx="190"
+              cy="190"
+              r="184"
+              stroke="url(#cameoRingGrad)"
+              strokeWidth="1"
+              opacity="0.6"
+            />
+            <defs>
+              <linearGradient id="cameoRingGrad" x1="0" y1="0" x2="380" y2="380" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#C5A477" />
+                <stop offset="0.5" stopColor="#C99D91" />
+                <stop offset="1" stopColor="#C5A477" />
+              </linearGradient>
+            </defs>
+          </svg>
+
+          {/* Existing Official Karshni Bakers Logo — Melted Edges (ZERO Box Corners!) */}
           <div
-            ref={sheenRef}
-            className="w-24 h-full bg-gradient-to-r from-transparent via-[#FFF7DF]/22 to-transparent -skew-x-12 will-change-transform"
+            ref={logoWrapRef}
+            className="opacity-0 relative w-[235px] xs:w-[275px] sm:w-[345px] md:w-[390px] aspect-[3/2] flex items-center justify-center will-change-transform"
+          >
+            <img
+              ref={logoImgRef}
+              src={REAL_PHOTOS.logo}
+              alt="Karshni Baker's Official Crest Logo"
+              className="w-full h-full object-contain select-none drop-shadow-[0_14px_28px_rgba(56,40,32,0.12)]"
+              style={{
+                WebkitMaskImage:
+                  "radial-gradient(ellipse 48.5% 49% at 50% 50%, #000 78%, rgba(0,0,0,0.72) 89%, transparent 99%)",
+                maskImage:
+                  "radial-gradient(ellipse 48.5% 49% at 50% 50%, #000 78%, rgba(0,0,0,0.72) 89%, transparent 99%)",
+              }}
+            />
+
+            {/* Champagne-Gold Foil Sheen Sweeping Smoothly Across Logo */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+              style={{
+                WebkitMaskImage:
+                  "radial-gradient(ellipse 47% 47.5% at 50% 50%, #000 74%, transparent 96%)",
+                maskImage:
+                  "radial-gradient(ellipse 47% 47.5% at 50% 50%, #000 74%, transparent 96%)",
+              }}
+            >
+              <div
+                ref={logoSheenRef}
+                className="w-24 sm:w-32 h-full -skew-x-12 will-change-transform"
+                style={{
+                  background:
+                    "linear-gradient(106deg, transparent 15%, rgba(255,250,242,0.58) 46%, rgba(197,164,119,0.42) 55%, transparent 85%)",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Widening Gold Hairline & Diamond Ornament */}
+        <div
+          ref={dividerWrapRef}
+          className="mt-2 sm:mt-4 mb-2.5 sm:mb-3.5 flex items-center justify-center gap-3 w-48 sm:w-64"
+        >
+          <span
+            ref={ruleLeftRef}
+            className="opacity-0 flex-1 h-[1px] bg-gradient-to-r from-transparent to-[#C5A477] origin-right"
+          />
+          <span
+            ref={diamondRef}
+            className="opacity-0 w-2 h-2 bg-[#C5A477] rotate-45 shadow-[0_0_10px_rgba(197,164,119,0.55)]"
+          />
+          <span
+            ref={ruleRightRef}
+            className="opacity-0 flex-1 h-[1px] bg-gradient-to-l from-transparent to-[#C5A477] origin-left"
           />
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-4">
-          {/* Royal Artisan Cupcake Crest Emblem (3 Animated Layers) */}
-          <div ref={crestRef} className="relative flex-shrink-0">
-            <svg
-              viewBox="0 0 54 54"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-14 h-14 xs:w-16 xs:h-16 sm:w-20 sm:h-20 drop-shadow-[0_4px_26px_rgba(223,192,133,0.58)]"
+        {/* Main Brand Name: "KARSHNI BAKERS" (Masked Hot-Foil Letter Rise) */}
+        <h1
+          ref={titleWrapRef}
+          className="font-serif font-semibold text-[#382820] text-[25px] xs:text-[29px] sm:text-[38px] md:text-[44px] tracking-[0.18em] sm:tracking-[0.26em] pl-[0.18em] sm:pl-[0.26em] uppercase leading-tight flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-5 gap-y-1"
+          style={{
+            textShadow: "0 1px 0 rgba(255,255,255,0.7)",
+          }}
+        >
+          {BRAND_WORDS.map((word) => (
+            <span key={word} className="inline-flex whitespace-nowrap">
+              {word.split("").map((char, idx) => (
+                <span key={`${word}-${idx}`} className="inline-block overflow-hidden py-0.5">
+                  <span className="intro-brand-char opacity-0 inline-block will-change-transform">
+                    {char}
+                  </span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </h1>
+
+        {/* Warm Dusty Rose & Champagne Hairline */}
+        <span
+          ref={subtitleRuleRef}
+          className="opacity-0 mt-2.5 mb-2.5 w-16 sm:w-24 h-[1px] bg-gradient-to-r from-[#D8C6B2] via-[#C99D91] to-[#D8C6B2] block origin-center"
+        />
+
+        {/* Word-by-Word Tagline: "BAKED WITH LOVE, MADE TO DELIGHT" */}
+        <p
+          ref={taglineRef}
+          className="font-sans text-[10px] xs:text-[11px] sm:text-[12.5px] font-medium uppercase text-[#382820]/80 tracking-[0.22em] sm:tracking-[0.28em] leading-relaxed max-w-md px-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5"
+        >
+          {TAGLINE_WORDS.map((word, i) => (
+            <span
+              key={i}
+              className="intro-tagline-word opacity-0 inline-block will-change-transform"
             >
-              <circle cx="27" cy="27" r="22" fill="url(#introAmbientGlow)" opacity="0.65" />
-
-              {/* Crown Sparkle Finial */}
-              <g ref={crestCrownRef}>
-                <path
-                  d="M27 5L28.2 10.5C28.4 11.4 29.1 12.1 30 12.3L34.5 13.5L30 14.7C29.1 14.9 28.4 15.6 28.2 16.5L27 21L25.8 16.5C25.6 15.6 24.9 14.9 24 14.7L19.5 13.5L24 12.3C24.9 12.1 25.6 11.4 25.8 10.5L27 5Z"
-                  fill="url(#introSparkleGradient)"
-                />
-                <circle cx="27" cy="13.5" r="1.5" fill="#FFFFFF" />
-              </g>
-
-              {/* Sculpted Buttercream Swirl Layers */}
-              <g ref={crestSwirlRef}>
-                <path
-                  d="M20 18C22.5 15.5 31.5 15.5 34 18C37 20 38 23.5 36.5 26.5C33 27.5 21 27.5 17.5 26.5C16 23.5 17 20 20 18Z"
-                  fill="url(#introGoldSwirlTop)"
-                  filter="drop-shadow(0 2px 4px rgba(0,0,0,0.6))"
-                />
-                <path
-                  d="M14.5 26.5C13 28.5 13.5 31.5 16 32.5C19.5 33.5 34.5 33.5 38 32.5C40.5 31.5 41 28.5 39.5 26.5C36.5 27.8 17.5 27.8 14.5 26.5Z"
-                  fill="url(#introGoldSwirlMid)"
-                />
-                <path
-                  d="M18 21.5C22.5 19.5 31.5 19.5 36 21.5"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  opacity="0.95"
-                />
-                <path
-                  d="M20 25C24 23.5 30 23.5 34 25"
-                  stroke="#FFF4DB"
-                  strokeWidth="1"
-                  strokeLinecap="round"
-                  opacity="0.85"
-                />
-              </g>
-
-              {/* Fluted Patisserie Cup Liner & Pleats */}
-              <g ref={crestLinerRef}>
-                <path
-                  d="M15 32.5L18.5 47.5C18.8 48.5 19.8 49 21 49H33C34.2 49 35.2 48.5 35.5 47.5L39 32.5H15Z"
-                  fill="url(#introCupLinerGradient)"
-                  stroke="url(#introLinerBorderGradient)"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-                <path d="M19.5 33L21.5 48" stroke="url(#introRibGradient)" strokeWidth="1.6" strokeLinecap="round" />
-                <path d="M24.5 33L25.5 48.5" stroke="url(#introRibGradient)" strokeWidth="1.6" strokeLinecap="round" />
-                <path d="M29.5 33L28.5 48.5" stroke="url(#introRibGradient)" strokeWidth="1.6" strokeLinecap="round" />
-                <path d="M34.5 33L32.5 48" stroke="url(#introRibGradient)" strokeWidth="1.6" strokeLinecap="round" />
-              </g>
-
-              <defs>
-                <radialGradient id="introAmbientGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#DFC085" stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#DFC085" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="introSparkleGradient" x1="19.5" y1="5" x2="34.5" y2="21" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#FFFFFF" />
-                  <stop offset="0.5" stopColor="#F5DFB0" />
-                  <stop offset="1" stopColor="#DFC085" />
-                </linearGradient>
-                <linearGradient id="introGoldSwirlTop" x1="16" y1="15" x2="38" y2="27" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#FFF4DB" />
-                  <stop offset="0.35" stopColor="#E6C280" />
-                  <stop offset="0.75" stopColor="#DFC085" />
-                  <stop offset="1" stopColor="#8A5324" />
-                </linearGradient>
-                <linearGradient id="introGoldSwirlMid" x1="14" y1="26" x2="40" y2="33" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#F5DFB0" />
-                  <stop offset="0.5" stopColor="#DFC085" />
-                  <stop offset="1" stopColor="#7A451C" />
-                </linearGradient>
-                <linearGradient id="introCupLinerGradient" x1="15" y1="32" x2="39" y2="49" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#2A1408" />
-                  <stop offset="0.5" stopColor="#1B0C04" />
-                  <stop offset="1" stopColor="#0F0502" />
-                </linearGradient>
-                <linearGradient id="introLinerBorderGradient" x1="15" y1="32" x2="39" y2="49" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#FFF0D0" />
-                  <stop offset="0.5" stopColor="#DFC085" />
-                  <stop offset="1" stopColor="#B97942" />
-                </linearGradient>
-                <linearGradient id="introRibGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop stopColor="#FFF3D4" />
-                  <stop offset="0.7" stopColor="#DFC085" />
-                  <stop offset="1" stopColor="#9B6636" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-
-          {/* Brand Wordmark */}
-          <div className="flex flex-col text-left justify-center">
-            <div className="flex items-baseline gap-2 sm:gap-3 leading-none">
-              <span
-                ref={karshniRef}
-                className="text-white text-[40px] xs:text-[48px] sm:text-[64px] md:text-[68px] font-normal tracking-wide whitespace-nowrap will-change-transform pr-2"
-                style={{
-                  fontFamily: "'Great Vibes', cursive, serif",
-                  textShadow: "0 4px 24px rgba(0,0,0,0.95), 0 0 22px rgba(223,192,133,0.45)",
-                }}
-              >
-                Karshni
-              </span>
-              <span
-                ref={bakersRef}
-                className="font-serif font-bold text-[22px] xs:text-[26px] sm:text-[36px] md:text-[40px] uppercase whitespace-nowrap animate-gold-shimmer-text will-change-transform"
-                style={{
-                  textShadow: "0 4px 16px rgba(0,0,0,0.85)",
-                }}
-              >
-                Bakers
-              </span>
-            </div>
-
-            <div className="mt-0.5 sm:mt-1 flex items-center gap-2 sm:gap-2.5 text-[13px] xs:text-[15px] sm:text-[18px] uppercase font-serif text-[#DFC085]/95 font-light drop-shadow">
-              <span
-                ref={taglineLineLeftRef}
-                className="w-5 sm:w-8 h-[1px] bg-[#DFC085] inline-block origin-right"
-              />
-              <span ref={taglineTextRef} className="font-medium whitespace-nowrap">
-                Haute Pâtisserie
-              </span>
-              <span
-                ref={taglineLineRightRef}
-                className="w-5 sm:w-8 h-[1px] bg-[#DFC085] inline-block origin-left"
-              />
-            </div>
-          </div>
-        </div>
+              {word}
+            </span>
+          ))}
+        </p>
       </div>
 
-      {/* 7. Bottom Artisanal Pacing Meter + Skip Button */}
+      {/* Bottom Progress Bar & Discreet Skip Control */}
       <div
-        className="relative z-20 w-full max-w-md mx-auto px-7 sm:px-10 flex flex-col items-center gap-3.5"
-        style={{ paddingBottom: "max(1.85rem, env(safe-area-inset-bottom))" }}
+        ref={footerWrapRef}
+        className="opacity-0 relative z-10 w-full max-w-md mx-auto px-6 flex flex-col items-center gap-3"
+        style={{ paddingBottom: "max(1.75rem, env(safe-area-inset-bottom))" }}
       >
-        <div ref={bottomFooterRef} className="w-full flex flex-col items-center gap-2 pointer-events-none">
-          <div className="w-48 sm:w-64 h-[2px] rounded-full bg-white/15 overflow-hidden">
-            <div
-              ref={progressFillRef}
-              className="w-full h-full bg-gradient-to-r from-[#A6783F] via-[#F7E3B4] to-[#DFC085] shadow-[0_0_10px_#DFC085] will-change-transform"
-            />
-          </div>
-          <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-[#E6D2B8]/70 font-sans">
-            Shree Ram Market • 100% Pure Butter Craft
-          </span>
+        <div className="w-36 sm:w-48 h-[2px] rounded-full bg-[#D8C6B2]/70 overflow-hidden">
+          <div
+            ref={progressBarRef}
+            className="w-full h-full bg-gradient-to-r from-[#C5A477] via-[#C99D91] to-[#C5A477] will-change-transform"
+          />
         </div>
 
         <button
           ref={skipBtnRef}
           type="button"
-          onClick={handleSkip}
-          className="text-[11px] uppercase tracking-[0.22em] font-serif text-[#DFC085]/85 hover:text-white transition-all px-4 sm:px-5 py-1.5 rounded-full border border-[#DFC085]/35 hover:border-[#DFC085]/85 bg-black/50 backdrop-blur-md cursor-pointer hover:scale-105 active:scale-95 shadow-[0_4px_20px_rgba(0,0,0,0.7)]"
+          onClick={dismissIntro}
+          className="px-4 py-1.5 rounded-full text-[10px] sm:text-[11px] font-serif font-medium uppercase tracking-[0.22em] text-[#382820]/85 hover:text-[#382820] bg-[#E9DFD1]/75 hover:bg-[#D8C6B2]/80 border border-[#C5A477]/65 hover:border-[#C5A477] backdrop-blur-sm transition-all cursor-pointer shadow-xs"
         >
           Skip Intro &rarr;
         </button>
